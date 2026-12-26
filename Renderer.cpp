@@ -106,7 +106,9 @@ void Renderer::load(const std::filesystem::path& directory)
     uniforms_ = {
         uniform("uModel"), uniform("uNormalMatrix"), uniform("uViewProjection"), uniform("uCameraPosition"),
         uniform("uDirectional.direction"), uniform("uDirectional.intensity"),
-        uniform("uPoint.position"), uniform("uPoint.intensity"), uniform("uMaterialModel"), uniform("uAlbedo")
+        uniform("uPoint.position"), uniform("uPoint.intensity"),
+        uniform("uSpot.position"), uniform("uSpot.direction"), uniform("uSpot.intensity"), uniform("uSpot.coneAngle"),
+        uniform("uMaterialModel"), uniform("uAlbedo")
     };
     gl_.UseProgram(program_);
     gl_.Uniform1i(uniforms_.albedo, 0);
@@ -157,7 +159,7 @@ void Renderer::load(const std::filesystem::path& directory)
 }
 
 void Renderer::draw(int width, int height, const Camera& camera, const DirectionalLight& light,
-                    const PointLight& point) const
+                    const PointLight& point, const Spotlight& spot) const
 {
     if (width <= 0 || height <= 0)
         return;
@@ -178,6 +180,11 @@ void Renderer::draw(int width, int height, const Camera& camera, const Direction
     gl_.Uniform1f(uniforms_.directionalIntensity, light.enabled ? light.intensity : 0.0f);
     gl_.Uniform3fv(uniforms_.pointPosition, 1, point.position.data());
     gl_.Uniform1f(uniforms_.pointIntensity, point.enabled ? point.intensity : 0.0f);
+    const Vec3 spotDirection = sphericalDirection(spot.yaw, spot.pitch);
+    gl_.Uniform3fv(uniforms_.spotPosition, 1, spot.position.data());
+    gl_.Uniform3fv(uniforms_.spotDirection, 1, spotDirection.data());
+    gl_.Uniform1f(uniforms_.spotIntensity, spot.enabled ? spot.intensity : 0.0f);
+    gl_.Uniform1f(uniforms_.spotConeAngle, radians(spot.coneAngle));
 
     for (std::size_t i = 0; i < meshes_.size(); ++i)
     {

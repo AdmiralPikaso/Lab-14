@@ -196,7 +196,7 @@ private:
             {
                 RECT rectangle{};
                 GetClientRect(window, &rectangle);
-                renderer_->draw(rectangle.right, rectangle.bottom, camera_, sun_, point_);
+                renderer_->draw(rectangle.right, rectangle.bottom, camera_, sun_, point_, spot_);
                 context_.present();
             }
             EndPaint(window, &paint);
@@ -237,7 +237,9 @@ private:
 
     bool key(WPARAM code, bool repeated)
     {
-        if (GetKeyState(VK_SHIFT) & 0x8000)
+        const bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
+        const bool shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+        if (shift && !ctrl)
         {
             if (code == VK_UP)
                 code = VK_ADD;
@@ -247,34 +249,119 @@ private:
 
         switch (code)
         {
-        case VK_LEFT:  sun_.yaw = std::remainder(sun_.yaw - 5.0f, 360.0f); break;
-        case VK_RIGHT: sun_.yaw = std::remainder(sun_.yaw + 5.0f, 360.0f); break;
-        case VK_UP:    sun_.pitch = std::min(sun_.pitch + 5.0f, 89.0f); break;
-        case VK_DOWN:  sun_.pitch = std::max(sun_.pitch - 5.0f, -15.0f); break;
-        case VK_PRIOR: sun_.intensity = std::min(sun_.intensity + 0.1f, 2.0f); break;
-        case VK_NEXT:  sun_.intensity = std::max(sun_.intensity - 0.1f, 0.0f); break;
+        case VK_LEFT:
+            if (ctrl)
+                spot_.yaw = std::remainder(spot_.yaw - 5.0f, 360.0f);
+            else
+                sun_.yaw = std::remainder(sun_.yaw - 5.0f, 360.0f);
+            break;
+        case VK_RIGHT:
+            if (ctrl)
+                spot_.yaw = std::remainder(spot_.yaw + 5.0f, 360.0f);
+            else
+                sun_.yaw = std::remainder(sun_.yaw + 5.0f, 360.0f);
+            break;
+        case VK_UP:
+            if (ctrl)
+                spot_.pitch = std::min(spot_.pitch + 5.0f, 85.0f);
+            else
+                sun_.pitch = std::min(sun_.pitch + 5.0f, 89.0f);
+            break;
+        case VK_DOWN:
+            if (ctrl)
+                spot_.pitch = std::max(spot_.pitch - 5.0f, -85.0f);
+            else
+                sun_.pitch = std::max(sun_.pitch - 5.0f, -15.0f);
+            break;
+        case VK_PRIOR:
+            if (ctrl)
+                spot_.intensity = std::min(spot_.intensity + 0.1f, 2.0f);
+            else
+                sun_.intensity = std::min(sun_.intensity + 0.1f, 2.0f);
+            break;
+        case VK_NEXT:
+            if (ctrl)
+                spot_.intensity = std::max(spot_.intensity - 0.1f, 0.0f);
+            else
+                sun_.intensity = std::max(sun_.intensity - 0.1f, 0.0f);
+            break;
         case 'L':
             if (!repeated)
                 sun_.enabled = !sun_.enabled;
             break;
-        case 'A': point_.position[0] -= 0.1f; break;
-        case 'D': point_.position[0] += 0.1f; break;
-        case 'Q': point_.position[1] -= 0.1f; break;
-        case 'E': point_.position[1] += 0.1f; break;
-        case 'W': point_.position[2] -= 0.1f; break;
-        case 'S': point_.position[2] += 0.1f; break;
+        case 'A':
+            if (ctrl)
+                spot_.position[0] -= 0.1f;
+            else
+                point_.position[0] -= 0.1f;
+            break;
+        case 'D':
+            if (ctrl)
+                spot_.position[0] += 0.1f;
+            else
+                point_.position[0] += 0.1f;
+            break;
+        case 'Q':
+            if (ctrl)
+                spot_.position[1] -= 0.1f;
+            else
+                point_.position[1] -= 0.1f;
+            break;
+        case 'E':
+            if (ctrl)
+                spot_.position[1] += 0.1f;
+            else
+                point_.position[1] += 0.1f;
+            break;
+        case 'W':
+            if (ctrl)
+                spot_.position[2] -= 0.1f;
+            else
+                point_.position[2] -= 0.1f;
+            break;
+        case 'S':
+            if (ctrl)
+                spot_.position[2] += 0.1f;
+            else
+                point_.position[2] += 0.1f;
+            break;
         case VK_OEM_PLUS:
-        case VK_ADD:      point_.intensity = std::min(point_.intensity + 0.1f, 2.0f); break;
+        case VK_ADD:
+            if (ctrl)
+                spot_.intensity = std::min(spot_.intensity + 0.1f, 2.0f);
+            else
+                point_.intensity = std::min(point_.intensity + 0.1f, 2.0f);
+            break;
         case VK_OEM_MINUS:
-        case VK_SUBTRACT: point_.intensity = std::max(point_.intensity - 0.1f, 0.0f); break;
+        case VK_SUBTRACT:
+            if (ctrl)
+                spot_.intensity = std::max(spot_.intensity - 0.1f, 0.0f);
+            else
+                point_.intensity = std::max(point_.intensity - 0.1f, 0.0f);
+            break;
+        case VK_OEM_4: // [
+            if (!ctrl)
+                return false;
+            spot_.coneAngle = std::max(spot_.coneAngle - 2.0f, 8.0f);
+            break;
+        case VK_OEM_6: // ]
+            if (!ctrl)
+                return false;
+            spot_.coneAngle = std::min(spot_.coneAngle + 2.0f, 90.0f);
+            break;
         case 'P':
             if (!repeated)
                 point_.enabled = !point_.enabled;
+            break;
+        case 'O':
+            if (!ctrl && !repeated)
+                spot_.enabled = !spot_.enabled;
             break;
         case '0':
         case VK_NUMPAD0:
             sun_ = {};
             point_ = {};
+            spot_ = {};
             camera_ = {};
             break;
         case VK_ESCAPE:
@@ -303,13 +390,22 @@ private:
                   << L"(" << point_.position[0] << L", " << point_.position[1] << L", " << point_.position[2] << L")";
         else
             title << L"выкл.";
-        title << L" | Стрелки · PgUp/PgDn · L | WASD · Q/E · Shift+↑/↓ · P | 0";
+        title << L" | Прожектор ";
+        if (spot_.enabled)
+            title << std::lround(spot_.intensity * 100.0f) << L"% · " << std::lround(spot_.coneAngle) << L"° · "
+                  << std::lround(spot_.yaw) << L"° / " << std::lround(spot_.pitch) << L"° · (" << std::fixed
+                  << std::setprecision(1) << spot_.position[0] << L", " << spot_.position[1] << L", "
+                  << spot_.position[2] << L")";
+        else
+            title << L"выкл.";
+        title << L" | L/P/O · Ctrl — прожектор · 0";
         SetWindowTextW(window_.handle, title.str().c_str());
     }
 
-    std::vector<unsigned char> capture(const lab14::DirectionalLight& light, const lab14::PointLight& point) const
+    std::vector<unsigned char> capture(const lab14::DirectionalLight& light, const lab14::PointLight& point,
+                                       const lab14::Spotlight& spot) const
     {
-        renderer_->draw(previewWidth, previewHeight, camera_, light, point);
+        renderer_->draw(previewWidth, previewHeight, camera_, light, point, spot);
         std::vector<unsigned char> pixels(previewWidth * previewHeight * 3);
         glReadPixels(0, 0, previewWidth, previewHeight, bgr, GL_UNSIGNED_BYTE, pixels.data());
         if (glGetError() != GL_NO_ERROR)
@@ -341,17 +437,17 @@ private:
 
     void verifyRendering(const std::filesystem::path& directory) const
     {
-        const auto baseline = capture(sun_, point_);
+        const auto baseline = capture(sun_, point_, spot_);
         auto changed = sun_;
         changed.enabled = false;
-        const auto unlit = capture(changed, point_);
+        const auto unlit = capture(changed, point_, spot_);
         changed = sun_;
         changed.intensity = 0.48f;
-        const auto dimmed = capture(changed, point_);
+        const auto dimmed = capture(changed, point_, spot_);
         changed = sun_;
         changed.yaw = 105.0f;
         changed.pitch = 22.0f;
-        const auto rotated = capture(changed, point_);
+        const auto rotated = capture(changed, point_, spot_);
 
         const auto difference = [&baseline](const auto& other)
         {
@@ -370,15 +466,34 @@ private:
 
         auto point = point_;
         point.enabled = false;
-        const auto pointSwitch = difference(capture(sun_, point));
+        const auto pointSwitch = difference(capture(sun_, point, spot_));
         point = point_;
         point.intensity = 0.4f;
-        const auto pointIntensity = difference(capture(sun_, point));
+        const auto pointIntensity = difference(capture(sun_, point, spot_));
         point = point_;
         point.position = {-1.5f, 1.4f, 0.8f};
-        const auto pointPosition = difference(capture(sun_, point));
+        const auto pointPosition = difference(capture(sun_, point, spot_));
         if (std::min({pointSwitch, pointIntensity, pointPosition}) < 2000)
             throw std::runtime_error("The scene did not respond to point light changes.");
+
+        auto spot = spot_;
+        spot.enabled = false;
+        const auto spotSwitch = difference(capture(sun_, point_, spot));
+        spot = spot_;
+        spot.intensity = 0.4f;
+        const auto spotIntensity = difference(capture(sun_, point_, spot));
+        spot = spot_;
+        spot.position = {-2.3f, 3.0f, 2.2f};
+        const auto spotPosition = difference(capture(sun_, point_, spot));
+        spot = spot_;
+        spot.yaw += 15.0f;
+        spot.pitch -= 8.0f;
+        const auto spotDirection = difference(capture(sun_, point_, spot));
+        spot = spot_;
+        spot.coneAngle = 16.0f;
+        const auto spotCone = difference(capture(sun_, point_, spot));
+        if (std::min({spotSwitch, spotIntensity, spotPosition, spotDirection, spotCone}) < 800)
+            throw std::runtime_error("The scene did not respond to spotlight changes.");
 
         savePreview(directory / "Lab14-preview.bmp", baseline);
         std::ofstream report(directory / "Lab14-smoke.txt");
@@ -390,7 +505,12 @@ private:
                << "\nChanged pixels when rotated: " << directionDifference
                << "\nChanged pixels with point light off: " << pointSwitch
                << "\nChanged pixels with point light dimmed: " << pointIntensity
-               << "\nChanged pixels with point light moved: " << pointPosition << '\n';
+               << "\nChanged pixels with point light moved: " << pointPosition
+               << "\nChanged pixels with spotlight off: " << spotSwitch
+               << "\nChanged pixels with spotlight dimmed: " << spotIntensity
+               << "\nChanged pixels with spotlight moved: " << spotPosition
+               << "\nChanged pixels with spotlight rotated: " << spotDirection
+               << "\nChanged pixels with spotlight cone narrowed: " << spotCone << '\n';
         report.close();
     }
 
@@ -400,6 +520,7 @@ private:
     lab14::Camera camera_;
     lab14::DirectionalLight sun_;
     lab14::PointLight point_;
+    lab14::Spotlight spot_;
     POINT previousMouse_{};
 };
 }
@@ -407,7 +528,13 @@ private:
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR command, int showCommand)
 {
     SetProcessDPIAware();
-    const bool smoke = std::wstring_view(command) == L"--smoke";
+    std::wstring_view arguments(command);
+    while (!arguments.empty() && (arguments.front() == L' ' || arguments.front() == L'\t'))
+        arguments.remove_prefix(1);
+    while (!arguments.empty() && (arguments.back() == L' ' || arguments.back() == L'\t' ||
+                                  arguments.back() == L'\r' || arguments.back() == L'\n'))
+        arguments.remove_suffix(1);
+    const bool smoke = arguments == L"--smoke";
     std::filesystem::path directory;
     try
     {

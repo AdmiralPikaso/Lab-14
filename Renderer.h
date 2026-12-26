@@ -32,6 +32,17 @@ struct PointLight
     bool enabled = true;
 };
 
+struct Spotlight
+{
+    Vec3 position{-2.6f, 3.2f, 2.5f};
+    // Direction from the source toward the lit area: starts aimed at the pouch (-1.08, 0.20, 0.93).
+    float yaw = 135.93f;
+    float pitch = -53.93f;
+    float intensity = 1.0f;
+    float coneAngle = 32.0f; // Full cone angle in degrees.
+    bool enabled = true;
+};
+
 class Renderer
 {
 public:
@@ -42,7 +53,7 @@ public:
 
     void load(const std::filesystem::path& directory);
     void draw(int width, int height, const Camera& camera, const DirectionalLight& light,
-              const PointLight& point) const;
+              const PointLight& point, const Spotlight& spot) const;
 
 private:
     struct Mesh
@@ -56,7 +67,8 @@ private:
     struct Uniforms
     {
         GLint model, normal, viewProjection, cameraPosition, directionalDirection, directionalIntensity;
-        GLint pointPosition, pointIntensity, materialModel, albedo;
+        GLint pointPosition, pointIntensity, spotPosition, spotDirection, spotIntensity, spotConeAngle;
+        GLint materialModel, albedo;
     };
 
     OpenGL gl_;
