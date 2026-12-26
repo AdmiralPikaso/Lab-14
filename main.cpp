@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <fstream>
+#include <iomanip>
 #include <memory>
 #include <sstream>
 #include <string_view>
@@ -195,7 +196,7 @@ private:
             {
                 RECT rectangle{};
                 GetClientRect(window, &rectangle);
-                renderer_->draw(rectangle.right, rectangle.bottom, camera_, sun_);
+                renderer_->draw(rectangle.right, rectangle.bottom, camera_, sun_, point_);
                 context_.present();
             }
             EndPaint(window, &paint);
@@ -236,6 +237,14 @@ private:
 
     bool key(WPARAM code, bool repeated)
     {
+        if (GetKeyState(VK_SHIFT) & 0x8000)
+        {
+            if (code == VK_UP)
+                code = VK_ADD;
+            else if (code == VK_DOWN)
+                code = VK_SUBTRACT;
+        }
+
         switch (code)
         {
         case VK_LEFT:  sun_.yaw = std::remainder(sun_.yaw - 5.0f, 360.0f); break;
@@ -248,9 +257,24 @@ private:
             if (!repeated)
                 sun_.enabled = !sun_.enabled;
             break;
+        case 'A': point_.position[0] -= 0.1f; break;
+        case 'D': point_.position[0] += 0.1f; break;
+        case 'Q': point_.position[1] -= 0.1f; break;
+        case 'E': point_.position[1] += 0.1f; break;
+        case 'W': point_.position[2] -= 0.1f; break;
+        case 'S': point_.position[2] += 0.1f; break;
+        case VK_OEM_PLUS:
+        case VK_ADD:      point_.intensity = std::min(point_.intensity + 0.1f, 2.0f); break;
+        case VK_OEM_MINUS:
+        case VK_SUBTRACT: point_.intensity = std::max(point_.intensity - 0.1f, 0.0f); break;
+        case 'P':
+            if (!repeated)
+                point_.enabled = !point_.enabled;
+            break;
         case '0':
         case VK_NUMPAD0:
             sun_ = {};
+            point_ = {};
             camera_ = {};
             break;
         case VK_ESCAPE:
@@ -273,13 +297,19 @@ private:
                   << std::lround(sun_.yaw) << L"° / " << std::lround(sun_.pitch) << L"°";
         else
             title << L"выкл.";
-        title << L" | Стрелки · PgUp/PgDn · L · 0";
+        title << L" | Точечный ";
+        if (point_.enabled)
+            title << std::lround(point_.intensity * 100.0f) << L"% · " << std::fixed << std::setprecision(1)
+                  << L"(" << point_.position[0] << L", " << point_.position[1] << L", " << point_.position[2] << L")";
+        else
+            title << L"выкл.";
+        title << L" | Стрелки · PgUp/PgDn · L | WASD · Q/E · Shift+↑/↓ · P | 0";
         SetWindowTextW(window_.handle, title.str().c_str());
     }
 
-    std::vector<unsigned char> capture(const lab14::DirectionalLight& light) const
+    std::vector<unsigned char> capture(const lab14::DirectionalLight& light, const lab14::PointLight& point) const
     {
-        renderer_->draw(previewWidth, previewHeight, camera_, light);
+        renderer_->draw(previewWidth, previewHeight, camera_, light, point);
         std::vector<unsigned char> pixels(previewWidth * previewHeight * 3);
         glReadPixels(0, 0, previewWidth, previewHeight, bgr, GL_UNSIGNED_BYTE, pixels.data());
         if (glGetError() != GL_NO_ERROR)
@@ -311,17 +341,17 @@ private:
 
     void verifyRendering(const std::filesystem::path& directory) const
     {
-        const auto baseline = capture(sun_);
+        const auto baseline = capture(sun_, point_);
         auto changed = sun_;
         changed.enabled = false;
-        const auto unlit = capture(changed);
+        const auto unlit = capture(changed, point_);
         changed = sun_;
         changed.intensity = 0.48f;
-        const auto dimmed = capture(changed);
+        const auto dimmed = capture(changed, point_);
         changed = sun_;
         changed.yaw = 105.0f;
         changed.pitch = 22.0f;
-        const auto rotated = capture(changed);
+        const auto rotated = capture(changed, point_);
 
         const auto difference = [&baseline](const auto& other)
         {
@@ -338,6 +368,18 @@ private:
         if (std::min({switchDifference, intensityDifference, directionDifference}) < 2000)
             throw std::runtime_error("The scene did not respond to directional light changes.");
 
+        auto point = point_;
+        point.enabled = false;
+        const auto pointSwitch = difference(capture(sun_, point));
+        point = point_;
+        point.intensity = 0.4f;
+        const auto pointIntensity = difference(capture(sun_, point));
+        point = point_;
+        point.position = {-1.5f, 1.4f, 0.8f};
+        const auto pointPosition = difference(capture(sun_, point));
+        if (std::min({pointSwitch, pointIntensity, pointPosition}) < 2000)
+            throw std::runtime_error("The scene did not respond to point light changes.");
+
         savePreview(directory / "Lab14-preview.bmp", baseline);
         std::ofstream report(directory / "Lab14-smoke.txt");
         report.exceptions(std::ios::failbit | std::ios::badbit);
@@ -345,7 +387,10 @@ private:
                << "\nRenderer: " << reinterpret_cast<const char*>(glGetString(GL_RENDERER))
                << "\nChanged pixels when toggled: " << switchDifference
                << "\nChanged pixels when dimmed: " << intensityDifference
-               << "\nChanged pixels when rotated: " << directionDifference << '\n';
+               << "\nChanged pixels when rotated: " << directionDifference
+               << "\nChanged pixels with point light off: " << pointSwitch
+               << "\nChanged pixels with point light dimmed: " << pointIntensity
+               << "\nChanged pixels with point light moved: " << pointPosition << '\n';
         report.close();
     }
 
@@ -354,6 +399,7 @@ private:
     std::unique_ptr<lab14::Renderer> renderer_;
     lab14::Camera camera_;
     lab14::DirectionalLight sun_;
+    lab14::PointLight point_;
     POINT previousMouse_{};
 };
 }

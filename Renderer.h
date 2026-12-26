@@ -25,6 +25,13 @@ struct DirectionalLight
     bool enabled = true;
 };
 
+struct PointLight
+{
+    Vec3 position{1.5f, 0.8f, 0.1f};
+    float intensity = 1.0f;
+    bool enabled = true;
+};
+
 class Renderer
 {
 public:
@@ -34,7 +41,8 @@ public:
     ~Renderer();
 
     void load(const std::filesystem::path& directory);
-    void draw(int width, int height, const Camera& camera, const DirectionalLight& light) const;
+    void draw(int width, int height, const Camera& camera, const DirectionalLight& light,
+              const PointLight& point) const;
 
 private:
     struct Mesh
@@ -48,7 +56,7 @@ private:
     struct Uniforms
     {
         GLint model, normal, viewProjection, cameraPosition, directionalDirection, directionalIntensity;
-        GLint materialModel, albedo;
+        GLint pointPosition, pointIntensity, materialModel, albedo;
     };
 
     OpenGL gl_;

@@ -105,8 +105,8 @@ void Renderer::load(const std::filesystem::path& directory)
     const auto uniform = [this](const char* name) { return gl_.GetUniformLocation(program_, name); };
     uniforms_ = {
         uniform("uModel"), uniform("uNormalMatrix"), uniform("uViewProjection"), uniform("uCameraPosition"),
-        uniform("uDirectional.direction"), uniform("uDirectional.intensity"), uniform("uMaterialModel"),
-        uniform("uAlbedo")
+        uniform("uDirectional.direction"), uniform("uDirectional.intensity"),
+        uniform("uPoint.position"), uniform("uPoint.intensity"), uniform("uMaterialModel"), uniform("uAlbedo")
     };
     gl_.UseProgram(program_);
     gl_.Uniform1i(uniforms_.albedo, 0);
@@ -156,7 +156,8 @@ void Renderer::load(const std::filesystem::path& directory)
     glClearColor(0.102f, 0.135f, 0.163f, 1.0f);
 }
 
-void Renderer::draw(int width, int height, const Camera& camera, const DirectionalLight& light) const
+void Renderer::draw(int width, int height, const Camera& camera, const DirectionalLight& light,
+                    const PointLight& point) const
 {
     if (width <= 0 || height <= 0)
         return;
@@ -175,6 +176,8 @@ void Renderer::draw(int width, int height, const Camera& camera, const Direction
     const Vec3 lightDirection = sphericalDirection(light.yaw, light.pitch) * -1.0f;
     gl_.Uniform3fv(uniforms_.directionalDirection, 1, lightDirection.data());
     gl_.Uniform1f(uniforms_.directionalIntensity, light.enabled ? light.intensity : 0.0f);
+    gl_.Uniform3fv(uniforms_.pointPosition, 1, point.position.data());
+    gl_.Uniform1f(uniforms_.pointIntensity, point.enabled ? point.intensity : 0.0f);
 
     for (std::size_t i = 0; i < meshes_.size(); ++i)
     {

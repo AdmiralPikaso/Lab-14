@@ -15,6 +15,12 @@ struct DirectionalLight
     float intensity;
 };
 
+struct PointLight
+{
+    vec3 position;
+    float intensity;
+};
+
 struct LightSample
 {
     vec3 toLight;
@@ -23,6 +29,7 @@ struct LightSample
 
 uniform sampler2D uAlbedo;
 uniform DirectionalLight uDirectional;
+uniform PointLight uPoint;
 uniform vec3 uCameraPosition;
 uniform int uMaterialModel;
 
@@ -37,6 +44,15 @@ LightSample sampleDirectional()
     return LightSample(normalize(-uDirectional.direction), daylight * uDirectional.intensity);
 }
 
+LightSample samplePoint()
+{
+    vec3 offset = uPoint.position - vertex.worldPosition;
+    float d = length(offset);
+    float attenuation = 1.0 / (1.0 + 0.22 * d + 0.20 * d * d);
+    vec3 color = vec3(1.0, 0.70, 0.40);
+    return LightSample(offset / max(d, 0.0001), color * uPoint.intensity * attenuation);
+}
+
 vec3 shadeToon(vec3 albedo, vec3 normal, LightSample light)
 {
     float diffuse = max(dot(normal, light.toLight), 0.0);
@@ -46,12 +62,25 @@ vec3 shadeToon(vec3 albedo, vec3 normal, LightSample light)
     return albedo * light.radiance * band;
 }
 
+vec3 shadePhong(vec3 albedo, vec3 normal, LightSample light)
+{
+    float diffuse = max(dot(normal, light.toLight), 0.0);
+    if (diffuse == 0.0)
+        return vec3(0.0);
+
+    vec3 viewDir = normalize(uCameraPosition - vertex.worldPosition);
+    vec3 reflected = reflect(-light.toLight, normal);
+    const float shininess = 32.0;
+    float specular = pow(max(dot(reflected, viewDir), 0.0), shininess);
+    return light.radiance * (albedo * diffuse + 0.65 * specular);
+}
+
 vec3 shadeMaterial(int model, vec3 albedo, vec3 normal, LightSample light)
 {
-    // Part 1 previews all props in Toon until the other material functions are connected.
     switch (model)
     {
     case PHONG:
+        return shadePhong(albedo, normal, light);
     case MINNAERT:
     case TOON:
     default:
@@ -72,5 +101,6 @@ void main()
     vec3 normal = normalize(vertex.worldNormal);
     vec3 ambient = albedo * vec3(0.12, 0.15, 0.19);
     vec3 direct = shadeMaterial(uMaterialModel, albedo, normal, sampleDirectional());
+    direct += shadeMaterial(uMaterialModel, albedo, normal, samplePoint());
     outColor = vec4(linearToSrgb(ambient + direct), 1.0);
 }
