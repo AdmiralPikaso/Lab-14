@@ -68,7 +68,7 @@ private:
     {
         GLint model, normal, viewProjection, cameraPosition, directionalDirection, directionalIntensity;
         GLint pointPosition, pointIntensity, spotPosition, spotDirection, spotIntensity, spotConeAngle;
-        GLint materialModel, albedo;
+        GLint materialModel, toonDiffuseMix, albedo;
     };
 
     OpenGL gl_;

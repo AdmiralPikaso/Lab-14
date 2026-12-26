@@ -41,6 +41,7 @@ uniform PointLight uPoint;
 uniform SpotLight uSpot;
 uniform vec3 uCameraPosition;
 uniform int uMaterialModel;
+uniform float uToonDiffuseMix;
 
 const int TOON = 0;
 const int PHONG = 1;
@@ -84,10 +85,13 @@ LightSample sampleSpot()
 vec3 shadeToon(vec3 albedo, vec3 normal, LightSample light)
 {
     float diffuse = max(dot(normal, light.toLight), 0.0);
-    float band = 0.19 * step(0.10, diffuse)
-               + 0.26 * step(0.40, diffuse)
-               + 0.43 * step(0.72, diffuse);
-    return albedo * light.radiance * band;
+    // Narrow transitions keep the flat bands and soften jumps on planar faces.
+    const float transition = 0.06;
+    const vec3 thresholds = vec3(0.10, 0.40, 0.72);
+    vec3 bands = smoothstep(thresholds - vec3(transition), thresholds + vec3(transition), vec3(diffuse));
+    float band = dot(vec3(0.19, 0.26, 0.43), bands);
+    float brightness = mix(band, diffuse, uToonDiffuseMix);
+    return albedo * light.radiance * brightness;
 }
 
 vec3 shadePhong(vec3 albedo, vec3 normal, LightSample light)

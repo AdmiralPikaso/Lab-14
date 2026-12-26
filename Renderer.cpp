@@ -15,11 +15,12 @@ struct Prop
     Vec3 position;
     float yaw;
     LightingModel material;
+    float toonDiffuseMix = 0.0f;
 };
 
 constexpr Prop props[] = {
     {"bench",   { 0.00f, 0.0f,  0.00f},   0.0f, LightingModel::Toon},
-    {"case",    {-2.15f, 0.0f, -0.83f},   9.0f, LightingModel::Toon},
+    {"case",    {-2.15f, 0.0f, -0.83f},   9.0f, LightingModel::Toon, 0.70f},
     {"thermos", {-0.33f, 0.0f, -0.91f},  12.0f, LightingModel::Phong},
     {"lantern", { 1.67f, 0.0f, -0.95f}, -18.0f, LightingModel::Toon},
     {"pouch",   {-1.08f, 0.0f,  0.93f}, -17.0f, LightingModel::Minnaert},
@@ -108,7 +109,7 @@ void Renderer::load(const std::filesystem::path& directory)
         uniform("uDirectional.direction"), uniform("uDirectional.intensity"),
         uniform("uPoint.position"), uniform("uPoint.intensity"),
         uniform("uSpot.position"), uniform("uSpot.direction"), uniform("uSpot.intensity"), uniform("uSpot.coneAngle"),
-        uniform("uMaterialModel"), uniform("uAlbedo")
+        uniform("uMaterialModel"), uniform("uToonDiffuseMix"), uniform("uAlbedo")
     };
     gl_.UseProgram(program_);
     gl_.Uniform1i(uniforms_.albedo, 0);
@@ -195,6 +196,7 @@ void Renderer::draw(int width, int height, const Camera& camera, const Direction
         gl_.UniformMatrix4fv(uniforms_.model, 1, GL_FALSE, model.data());
         gl_.UniformMatrix3fv(uniforms_.normal, 1, GL_FALSE, normal.data());
         gl_.Uniform1i(uniforms_.materialModel, static_cast<int>(prop.material));
+        gl_.Uniform1f(uniforms_.toonDiffuseMix, prop.toonDiffuseMix);
         glBindTexture(GL_TEXTURE_2D, mesh.texture);
         gl_.BindVertexArray(mesh.vao);
         glDrawArrays(GL_TRIANGLES, 0, mesh.vertexCount);
