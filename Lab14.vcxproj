@@ -51,6 +51,7 @@
     <ClInclude Include="OpenGL.h" />
     <ClInclude Include="Renderer.h" />
     <ClInclude Include="SceneMath.h" />
+    <ClInclude Include="third_party\stb_image.h" />
     <Content Include="assets\*.obj;assets\*.png">
       <TargetPath>assets\%(Filename)%(Extension)</TargetPath>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
